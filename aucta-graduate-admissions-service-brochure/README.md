@@ -8,6 +8,6 @@ Uses the shared Wave page layout: one full-width cover, followed by eight interi
 
 ## Editable local sources
 
-`sources/` retains unmodified copies of cover.jpg, all eight original PNGs, cover-mockup.psd and pages-mockup.psd. This directory is ignored by Git and is not uploaded with the website. The original source folder also remains at `/Users/jiaqiliu/Documents/Codex/mockups`.
+`sources/` retains unmodified copies of cover.jpg, all eight original PNGs, cover-mockup.psd and pages-mockup.psd. The two PSD files are tracked with Git LFS; original PNG/JPG files are ignored by Git. Git LFS is required to download or update the PSDs. The original source folder also remains at `/Users/jiaqiliu/Documents/Codex/mockups`.
 
 After editing a source, re-export its responsive WebP sizes into `images/`. Keep the original PSD files intact.
