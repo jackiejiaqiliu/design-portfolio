@@ -5,6 +5,12 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const prepared = new Map();
   const assetRoot = new URL('../',document.currentScript.src);
+  // All portfolio pages already load this shared entry point.
+  const analytics = document.createElement('script');
+  analytics.id = 'portfolio-analytics';
+  analytics.src = new URL('js/analytics.js', assetRoot).href;
+  analytics.async = true;
+  document.head.append(analytics);
   let leaving = false;
   history.replaceState({...history.state,portfolio:true},'',location.href);
 
@@ -117,6 +123,8 @@
       const script = document.createElement('script'); script.src = src.href; script.async = false;
       body.append(script);
     }
+    // Analytics counts the committed page, never a prefetch or an unfinished navigation.
+    document.dispatchEvent(new Event('portfolio:page-ready'));
     snapshot.animate([{opacity:1},{opacity:0}],{
       duration:reduced?120:1100,easing:'cubic-bezier(.25,.1,.25,1)',fill:'forwards'
     }).finished.then(() => { snapshot.remove(); leaving = false; });
