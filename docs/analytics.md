@@ -70,10 +70,11 @@ purchase or conversion event is emitted.
 ## Consent and privacy
 
 The controller uses **basic consent mode**: it does not load Google's script or
-send any analytics request before opt-in. A small Privacy control provides equal
+send any analytics request before opt-in. The manual Cloudflare module beacon
+is also loaded only after opt-in. A small Privacy control provides equal
 Allow/Decline choices and explains the services. The choice is saved locally
 for 180 days. Withdrawing consent disables GA, removes its first-party cookies,
-and reloads the page to unload Google's event listeners. The control is restored
+and reloads the page to unload both providers' event listeners. The control is restored
 across the site's body-replacing transitions.
 
 Advertising consent stays denied. Google signals and ad personalization are
@@ -92,31 +93,34 @@ thresholded; it is not a way to identify individual visitors. This technical
 setup does not replace the owner's review of applicable privacy notices and
 Google's account-level data retention/processing settings.
 
-## Cloudflare status
+## Cloudflare setup
 
-The owner reports Web Analytics **Automatic Setup → Enable** for
-`jiaqiliu.design`. Therefore this repository deliberately installs **no manual
-Cloudflare beacon**, avoiding duplicate tracking.
+Automatic setup was enabled in the dashboard but no beacon appeared in four
+public page responses. Those responses were served by GitHub Pages, and public
+A records resolved to GitHub Pages (`185.199.108.153` through `185.199.111.153`).
+DNS hosting at Cloudflare alone does not route requests through its proxy.
 
-During setup, public responses from the homepage, category and project routes
-were served with `Server: GitHub.com`, no Cloudflare response headers, and no
-`static.cloudflareinsights.com` / `data-cf-beacon` in the delivered HTML. Public A records also resolve to GitHub Pages (`185.199.108.153` through
-`185.199.111.153`). Those responses do not demonstrate a working automatic
-injection. DNS being hosted
-at Cloudflare alone does not make responses pass through its proxy.
+The owner then supplied the official manual module snippet. Its public site
+token is `1cf37d11998b47378799934e824d6a5c`; it is not an API key.
+The shared controller creates the exact module beacon with `data-cf-beacon`
+after analytics consent. It checks for an existing Cloudflare beacon before
+loading one, and remains loaded in the document head across page transitions.
+Cloudflare's built-in SPA tracking handles history changes; no second custom
+Cloudflare page-view event is sent. Both providers are restricted to the
+`.design` hostnames and both stop after consent withdrawal/reload.
 
-Cloudflare documents automatic setup for proxied sites and a manual snippet
-for non-proxied sites:
+Keep **Enable with JS Snippet installation** selected for this site in the
+Cloudflare dashboard. Do not simultaneously re-enable automatic injection:
+it would bypass these consent controls and could cause duplicate tracking.
+No DNS, nameserver, SSL, CNAME, or Pages domain setting was changed.
+
+Official setup and SPA documentation:
 https://developers.cloudflare.com/web-analytics/get-started/
+https://developers.cloudflare.com/web-analytics/get-started/web-analytics-spa/
 
-No DNS, nameserver, SSL, CNAME, or Pages domain setting was changed. Account
-collection cannot be verified from the public response alone. If automatic
-injection remains absent, the owner can choose **Enable with JS Snippet
-installation** in Web Analytics and supply its public site token for a later
-manual integration. Do not add a manual beacon while automatic injection is
-active. Cloudflare's automatic beacon is outside this GA consent controller;
-review Cloudflare's regional settings separately. The consent disclosure does
-not claim to block Cloudflare's automatic injection.
+Backend data receipt still needs confirmation in **Web Analytics →
+jiaqiliu.design** after deployment, an opted-in browser visit and processing.
+Source-level tests and the presence of the deployed token do not prove receipt.
 
 ## Verification
 
@@ -136,7 +140,7 @@ controller, not Google's backend receipt or the account's history toggle.
 After deployment and confirmation of the dashboard setting:
 
 1. Open `https://jiaqiliu.design` in a browser without an analytics blocker.
-2. Before consent, verify no `gtag/js` or GA `g/collect` requests.
+2. Before consent, verify no `gtag/js`, GA `g/collect`, or Cloudflare beacon requests.
 3. Allow analytics. Verify exactly one `gtag/js?id=G-W0VEH361EK` script and one
    initial `page_view` in collection traffic. GA may batch events in one request.
 4. Navigate through homepage → category → project → previous/next → back/forward.

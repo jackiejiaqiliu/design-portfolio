@@ -49,7 +49,9 @@ function fixture({ host = 'jiaqiliu.design', consent, url = '/', expired = false
   Object.defineProperty(document, 'cookie', { get: () => cookie, set: v => cookieWrites.push(v) });
   document.createElement = name => new Element(name);
   document.querySelector = selector => {
-    if (selector.startsWith('script[')) return head.children.find(c => selector.includes('googletagmanager') && c.src?.includes('googletagmanager.com/gtag/js'));
+    if (selector.startsWith('script[')) return head.children.find(c =>
+      (selector.includes('googletagmanager') && c.src?.includes('googletagmanager.com/gtag/js')) ||
+      (selector.includes('cloudflareinsights') && c.src?.includes('cloudflareinsights.com/beacon')));
     if (selector === '.project-wrapper') return state.project ? {} : null;
     if (selector.startsWith('.project1 > h2')) return { textContent: state.title };
     if (selector === '.project-back-link') return { getAttribute: () => state.category };
@@ -100,7 +102,10 @@ test('no network tags, events or cookies before consent or after declining', () 
 test('opt-in loads one official tag and sends one page view, including repeat ready/load attempts', () => {
   const f = fixture({ url: '/?utm_source=linkedin&email=private@example.com#pd' });
   f.choose('granted'); f.ready(); f.choose('granted'); vm.runInContext(source, f.context);
-  assert.equal(f.head.children.filter(s => s.src).length, 1);
+  assert.equal(f.head.children.filter(s => s.src).length, 2);
+  const beacon = f.head.children.filter(s => s.src?.includes('cloudflareinsights.com/beacon'));
+  assert.equal(beacon.length, 1); assert.equal(beacon[0].type, 'module');
+  assert.equal(JSON.parse(beacon[0].getAttribute('data-cf-beacon')).token, '1cf37d11998b47378799934e824d6a5c');
   assert.equal(f.head.children.find(s => s.src).src, 'https://www.googletagmanager.com/gtag/js?id=G-W0VEH361EK');
   assert.equal(f.events('page_view').length, 1);
   const page = f.events('page_view')[0][2];
@@ -150,4 +155,11 @@ test('custom events contain no mailto address/query and do not duplicate enhance
   assert.equal(f.events('contact_click').length, 2); assert.equal(f.events('project_click').length, 1);
   assert.equal(f.events('live_site_click').length, 1); assert.equal(f.events('file_download').length, 0);
   assert.equal(f.events('click').length, 0);
+});
+
+test('existing Cloudflare beacon is not duplicated on opt-in or page changes', () => {
+  const f = fixture();
+  const existing = new Element('script'); existing.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+  f.head.append(existing); f.choose('granted'); f.ready('/ux/'); f.ready('/aucta/');
+  assert.equal(f.head.children.filter(s => s.src?.includes('cloudflareinsights.com/beacon')).length, 1);
 });

@@ -4,7 +4,8 @@
   if (window.portfolioAnalytics) return;
 
   const MEASUREMENT_ID = 'G-W0VEH361EK';
-  // Cloudflare is managed by its dashboard automatic setup; never inject a second beacon.
+  // Public Web Analytics site token supplied from Cloudflare's manual setup.
+  const CLOUDFLARE_SITE_TOKEN = '1cf37d11998b47378799934e824d6a5c';
   const production = ['jiaqiliu.design', 'www.jiaqiliu.design'].includes(location.hostname);
   if (!production) return; // Includes jiaqiliu.com, GitHub previews and localhost.
   const storageKey = 'portfolio-analytics-consent-v1';
@@ -74,7 +75,15 @@
       script.src = 'https://www.googletagmanager.com/gtag/js?id=' + MEASUREMENT_ID;
       document.head.append(script);
     }
-
+    // Use the official module beacon once. Its built-in SPA tracking owns Cloudflare views.
+    if (!document.querySelector('script[src*="cloudflareinsights.com/beacon"]')) {
+      const script = document.createElement('script');
+      script.id = 'portfolio-cloudflare-beacon';
+      script.type = 'module';
+      script.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+      script.setAttribute('data-cf-beacon', JSON.stringify({ token: CLOUDFLARE_SITE_TOKEN }));
+      document.head.append(script);
+    }
   }
 
   function trackPage() {
@@ -123,7 +132,7 @@
       window['ga-disable-' + MEASUREMENT_ID] = true;
       if (initialized) gtag('consent', 'update', { analytics_storage: 'denied' });
       clearAnalyticsCookies();
-      // Reload to unload Google's existing event listeners after withdrawal.
+      // Reload to unload both providers' existing event/history listeners after withdrawal.
       if (revoke) location.reload();
     }
   }
@@ -140,8 +149,8 @@
         <button type="button" class="analytics-settings" aria-controls="portfolio-analytics-panel" aria-expanded="false">Privacy</button>
         <section class="analytics-panel" id="portfolio-analytics-panel" aria-labelledby="portfolio-analytics-title" hidden>
           <h2 id="portfolio-analytics-title">Optional analytics</h2>
-          <p>With your permission, I use Google Analytics cookies to understand popular pages, referring websites, approximate location and device types. This setup does not use advertising or collect visitor contact details.</p>
-          <p>Google Analytics stays off until you allow it. Your choice is saved on this device for 180 days. You can change it here at any time; withdrawing consent reloads the page to stop Google Analytics. Cloudflare may separately measure performance without cookies through the hosting configuration.</p>
+          <p>With your permission, I use Google Analytics (cookies) and Cloudflare Web Analytics (no cookies) to understand popular pages, referring websites, approximate location, device types and page performance. This setup does not use advertising or collect visitor contact details.</p>
+          <p>Both tools stay off until you allow analytics. Your choice is saved on this device for 180 days. You can change it here at any time; withdrawing consent reloads the page to stop both tools.</p>
           <p><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google privacy</a> · <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare privacy</a></p>
           <div class="analytics-actions"><button type="button" data-consent="denied">Decline</button><button type="button" data-consent="granted">Allow analytics</button></div>
         </section>`;
