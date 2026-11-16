@@ -123,7 +123,7 @@
       const script = document.createElement('script'); script.src = src.href; script.async = false;
       body.append(script);
     }
-    // Analytics counts the committed page, never a prefetch or an unfinished navigation.
+    // Reattach the regional consent prompt/disclosure after replacing the page body.
     document.dispatchEvent(new Event('portfolio:page-ready'));
     snapshot.animate([{opacity:1},{opacity:0}],{
       duration:reduced?120:1100,easing:'cubic-bezier(.25,.1,.25,1)',fill:'forwards'

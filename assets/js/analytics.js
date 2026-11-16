@@ -1,120 +1,77 @@
-/* One analytics/consent controller for direct loads and portfolio page transitions. */
+/* Microsoft Clarity only. One controller survives same-document page transitions. */
 (() => {
   'use strict';
-  if (window.portfolioAnalytics) return;
-
-  const MEASUREMENT_ID = 'G-W0VEH361EK';
-  // Public Web Analytics site token supplied from Cloudflare's manual setup.
-  const CLOUDFLARE_SITE_TOKEN = '1cf37d11998b47378799934e824d6a5c';
-  const production = ['jiaqiliu.design', 'www.jiaqiliu.design'].includes(location.hostname);
-  if (!production) return; // Includes jiaqiliu.com, GitHub previews and localhost.
-  const storageKey = 'portfolio-analytics-consent-v1';
-  const consentLifetime = 180 * 24 * 60 * 60 * 1000;
+  if (window.portfolioClarity || !['jiaqiliu.design', 'www.jiaqiliu.design'].includes(location.hostname)) return;
+  const PROJECT_ID = 'zef7rv22v0';
+  const consentKey = 'portfolio-clarity-consent-v1';
+  const countryKey = 'portfolio-clarity-country-v1';
+  const lifetime = 180 * 24 * 60 * 60 * 1000;
   const assetRoot = new URL('../', document.currentScript.src);
-  let consent = readConsent();
-  let initialized = false;
-  let lastPage = '';
-  const externalReferrer = safeURL(document.referrer);
-  let previousPage = externalReferrer && new URL(externalReferrer).origin !== location.origin
-    ? new URL(externalReferrer).origin + '/' : externalReferrer;
-  let controls;
+  // Microsoft's documented consent regions. Review this policy as laws change.
+  const consentRegions = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO GB CH'.split(' '));
+  const countryCodes = new Set('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' '));
+  const privacySignal = navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1';
+  let choice = read('localStorage', consentKey, lifetime)?.value;
+  if (!['granted', 'denied'].includes(choice)) choice = null;
+  let started = false, panel, policy;
+  let requiresConsent = true;
 
-  // Basic consent mode: no Google script or cookieless pings before opt-in.
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
-  gtag('consent', 'default', {
-    analytics_storage: 'denied', ad_storage: 'denied',
-    ad_user_data: 'denied', ad_personalization: 'denied'
-  });
+  // This root survives body replacement and masks content before the remote tag runs.
+  document.documentElement.setAttribute('data-clarity-mask', 'true');
 
-  function safeURL(value) {
+  function read(storageName, key, maxAge) {
     try {
-      const url = new URL(value);
-      return /^https?:$/.test(url.protocol) ? url.origin + url.pathname : '';
-    } catch { return ''; }
-  }
-
-  function pageURL() {
-    const url = new URL(location.href);
-    // Keep campaign attribution, but never forward arbitrary queries or fragments.
-    const allowed = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_id', 'utm_content', 'utm_term'];
-    const query = new URLSearchParams();
-    for (const key of allowed) {
-      const value = url.searchParams.get(key);
-      if (value && !value.includes('@')) query.set(key, value.slice(0, 100));
-    }
-    return url.origin + url.pathname + (query.size ? '?' + query : '');
-  }
-
-  function readConsent() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey));
-      return saved && ['granted', 'denied'].includes(saved.value) &&
-        Date.now() - saved.time < consentLifetime ? saved.value : null;
+      const value = JSON.parse(window[storageName].getItem(key));
+      const age = Date.now() - value?.time;
+      return Number.isFinite(age) && age >= 0 && age < maxAge ? value : null;
     } catch { return null; }
   }
 
-  function allowed() { return production && consent === 'granted'; }
+  function isNotice() { return /^\/privacy\/(?:index\.html)?$/.test(location.pathname); }
+
+  async function determinePolicy() {
+    if (privacySignal || choice || isNotice()) return;
+    const cached = read('sessionStorage', countryKey, 15 * 60 * 1000);
+    let country = countryCodes.has(cached?.country) ? cached.country : null;
+    if (!country) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2500);
+      try {
+        // Plain-text endpoint returns only an ISO country code, not coordinates or an IP.
+        const response = await fetch('https://get.geojs.io/v1/ip/country', {
+          credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: controller.signal
+        });
+        if (response.ok) {
+          const result = (await response.text()).trim().toUpperCase();
+          if (countryCodes.has(result)) country = result;
+        }
+        if (country) {
+          try { sessionStorage.setItem(countryKey, JSON.stringify({ country, time: Date.now() })); } catch { /* No cache required. */ }
+        }
+      } catch { /* Unknown location always requires explicit consent. */ }
+      finally { clearTimeout(timer); }
+    }
+    requiresConsent = !country || consentRegions.has(country);
+  }
 
   function start() {
-    if (!allowed() || initialized) return;
-    initialized = true;
-    window['ga-disable-' + MEASUREMENT_ID] = false;
-    gtag('consent', 'update', { analytics_storage: 'granted' });
-    gtag('js', new Date());
-    gtag('config', MEASUREMENT_ID, {
-      send_page_view: false,
-      allow_google_signals: false,
-      allow_ad_personalization_signals: false,
-      page_location: pageURL(), page_referrer: previousPage
-    });
-    if (!document.querySelector('script[src*="googletagmanager.com/gtag/js"]')) {
+    if (started || privacySignal || choice === 'denied' || isNotice() || (requiresConsent && choice !== 'granted')) return;
+    started = true;
+    // Official Clarity queue; no custom visitor IDs or duplicate manual page-view events.
+    window.clarity = window.clarity || function () { (window.clarity.q = window.clarity.q || []).push(arguments); };
+    window.clarity('consentv2', { analytics_Storage: 'granted', ad_Storage: 'denied' });
+    if (!document.querySelector('script[src="https://www.clarity.ms/tag/' + PROJECT_ID + '"]')) {
       const script = document.createElement('script');
-      script.id = 'portfolio-google-tag';
-      script.async = true;
-      script.src = 'https://www.googletagmanager.com/gtag/js?id=' + MEASUREMENT_ID;
-      document.head.append(script);
-    }
-    // Use the official module beacon once. Its built-in SPA tracking owns Cloudflare views.
-    if (!document.querySelector('script[src*="cloudflareinsights.com/beacon"]')) {
-      const script = document.createElement('script');
-      script.id = 'portfolio-cloudflare-beacon';
-      script.type = 'module';
-      script.src = 'https://static.cloudflareinsights.com/beacon.min.js';
-      script.setAttribute('data-cf-beacon', JSON.stringify({ token: CLOUDFLARE_SITE_TOKEN }));
-      document.head.append(script);
+      script.id = 'portfolio-clarity-tag'; script.type = 'text/javascript'; script.async = true;
+      script.src = 'https://www.clarity.ms/tag/' + PROJECT_ID;
+      const first = document.getElementsByTagName('script')[0];
+      if (first) first.parentNode.insertBefore(script, first);
+      else document.head.append(script);
     }
   }
 
-  function trackPage() {
-    if (!allowed()) return;
-    start();
-    const page = safeURL(location.href);
-    // Hash anchors, prefetches and repeated ready events are not new page views.
-    if (page === lastPage) return;
-    const title = document.querySelector('.project1 > h2, .category-intro > h2')?.textContent.trim() || document.title;
-    gtag('set', { page_location: pageURL(), page_title: title, page_referrer: previousPage });
-    gtag('event', 'page_view', {
-      send_to: MEASUREMENT_ID, page_location: pageURL(),
-      page_title: title, page_referrer: previousPage
-    });
-    if (document.querySelector('.project-wrapper')) {
-      const category = document.querySelector('.project-back-link')?.getAttribute('href') || '';
-      const categoryPath = category ? new URL(category, location.href).pathname : '';
-      track('project_open', { project_path: location.pathname, category_path: categoryPath });
-    }
-    previousPage = page;
-    lastPage = page;
-  }
-
-  function track(name, parameters) {
-    if (allowed() && initialized) gtag('event', name, { send_to: MEASUREMENT_ID, ...parameters });
-  }
-
-  function clearAnalyticsCookies() {
-    for (const part of document.cookie.split(';')) {
-      const name = part.split('=')[0].trim();
-      if (!/^_ga(?:_|$)|^_gid$|^_gat(?:_|$)/.test(name)) continue;
+  function clearCookies() {
+    for (const name of ['_clck', '_clsk']) {
       for (const domain of ['', location.hostname, '.' + location.hostname, '.jiaqiliu.design']) {
         document.cookie = name + '=; Max-Age=0; Path=/; SameSite=Lax' + (domain ? '; Domain=' + domain : '');
       }
@@ -122,78 +79,70 @@
   }
 
   function choose(value) {
-    const revoke = initialized && value === 'denied';
-    consent = value;
-    try { localStorage.setItem(storageKey, JSON.stringify({ value, time: Date.now() })); } catch { /* Session choice still works. */ }
-    controls.querySelector('.analytics-panel').hidden = true;
-    controls.querySelector('.analytics-settings').focus({ preventScroll: true });
-    if (value === 'granted') trackPage();
+    choice = value;
+    try { localStorage.setItem(consentKey, JSON.stringify({ value, time: Date.now() })); } catch { /* In-memory decision still works. */ }
+    panel.hidden = !isNotice();
+    if (value === 'denied') {
+      if (started) window.clarity('consentv2', { analytics_Storage: 'denied', ad_Storage: 'denied' });
+      clearCookies();
+      // Denied consent alone can leave Clarity's cookieless mode active: unload it too.
+      if (started) location.reload();
+    } else start();
+    const status = panel.querySelector('.clarity-consent-status');
+    status.textContent = privacySignal ? 'Your browser privacy signal keeps recording off.'
+      : choice === 'granted' ? 'Clarity is allowed. You can change this choice here.' : 'Clarity is off.';
+  }
+
+  function mountPanel() {
+    if (!panel) {
+      const stylesheet = document.createElement('link'); stylesheet.rel = 'stylesheet';
+      stylesheet.href = new URL('css/clarity.css', assetRoot).href; document.head.append(stylesheet);
+      panel = document.createElement('section'); panel.id = 'clarity-consent';
+      panel.setAttribute('aria-label', 'Microsoft Clarity consent');
+      panel.innerHTML = `<p>Allow Microsoft Clarity to record masked page interactions for analytics?</p>
+        <p class="clarity-consent-status" aria-live="polite">No recording starts here until you accept. Manage your choice later in the <a href="${new URL('privacy/', location.origin).href}">Privacy notice</a>.</p>
+        <div><button type="button" data-clarity-choice="denied">Decline</button><button type="button" data-clarity-choice="granted">Allow Clarity</button></div>`;
+      panel.querySelectorAll('[data-clarity-choice]').forEach(button => {
+        button.addEventListener('click', () => choose(button.dataset.clarityChoice));
+        if (privacySignal && button.dataset.clarityChoice === 'granted') button.disabled = true;
+      });
+    }
+    const target = isNotice() ? document.querySelector('#clarity-preferences') : document.body;
+    if (target) target.append(panel);
+    panel.className = isNotice() ? 'clarity-consent-inline' : '';
+    panel.hidden = !isNotice() && (!requiresConsent || !!choice || privacySignal);
+    if (isNotice()) panel.querySelector('.clarity-consent-status').textContent = privacySignal
+      ? 'Your browser privacy signal keeps recording off.' : 'Allow or decline Clarity below. This notice page is not recorded.';
+  }
+
+  function disclosureLink() {
+    if (document.querySelector('a[data-clarity-notice]') || isNotice()) return;
+    const link = document.createElement('a'); link.href = '/privacy/';
+    link.setAttribute('data-clarity-notice', ''); link.textContent = 'Privacy notice';
+    link.style.cssText = 'font:inherit;font-size:12px;text-decoration:underline;margin-left:12px;';
+    const copyright = document.querySelector('.footer-copyright');
+    if (copyright) copyright.append(link);
     else {
-      window['ga-disable-' + MEASUREMENT_ID] = true;
-      if (initialized) gtag('consent', 'update', { analytics_storage: 'denied' });
-      clearAnalyticsCookies();
-      // Reload to unload both providers' existing event/history listeners after withdrawal.
-      if (revoke) location.reload();
+      const scene = document.querySelector('.carousel-scene:last-child');
+      if (scene) {
+        link.style.cssText = 'position:absolute;bottom:20px;left:var(--site-header-side,20px);font-size:12px;color:#dad5cb;z-index:11;';
+        scene.append(link);
+      }
     }
   }
 
-  function mountControls() {
-    if (!controls) {
-      const stylesheet = document.createElement('link');
-      stylesheet.rel = 'stylesheet'; stylesheet.href = new URL('css/analytics.css', assetRoot).href;
-      document.head.append(stylesheet);
-      controls = document.createElement('aside');
-      controls.id = 'portfolio-analytics-controls';
-      controls.setAttribute('aria-label', 'Analytics preferences');
-      controls.innerHTML = `
-        <button type="button" class="analytics-settings" aria-controls="portfolio-analytics-panel" aria-expanded="false">Privacy</button>
-        <section class="analytics-panel" id="portfolio-analytics-panel" aria-labelledby="portfolio-analytics-title" hidden>
-          <h2 id="portfolio-analytics-title">Optional analytics</h2>
-          <p>With your permission, I use Google Analytics (cookies) and Cloudflare Web Analytics (no cookies) to understand popular pages, referring websites, approximate location, device types and page performance. This setup does not use advertising or collect visitor contact details.</p>
-          <p>Both tools stay off until you allow analytics. Your choice is saved on this device for 180 days. You can change it here at any time; withdrawing consent reloads the page to stop both tools.</p>
-          <p><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google privacy</a> · <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare privacy</a></p>
-          <div class="analytics-actions"><button type="button" data-consent="denied">Decline</button><button type="button" data-consent="granted">Allow analytics</button></div>
-        </section>`;
-      const button = controls.querySelector('.analytics-settings');
-      const panel = controls.querySelector('.analytics-panel');
-      button.addEventListener('click', () => {
-        panel.hidden = !panel.hidden;
-        button.setAttribute('aria-expanded', String(!panel.hidden));
-      });
-      controls.querySelectorAll('[data-consent]').forEach(button => button.addEventListener('click', () => {
-        choose(button.dataset.consent);
-        controls.querySelector('.analytics-settings').setAttribute('aria-expanded', 'false');
-      }));
-      controls.addEventListener('keydown', event => {
-        if (event.key === 'Escape') {
-          panel.hidden = true; button.setAttribute('aria-expanded', 'false'); button.focus();
-        }
-      });
-      if (consent === null) { panel.hidden = false; button.setAttribute('aria-expanded', 'true'); }
-    }
-    document.body.append(controls);
+  async function ready() {
+    disclosureLink();
+    if (!policy) policy = determinePolicy();
+    await policy;
+    if (isNotice() || (requiresConsent && !choice && !privacySignal)) mountPanel();
+    // Keep a currently visible prompt attached when the page-transition system replaces body.
+    else if (panel) { document.body.append(panel); panel.hidden = true; }
+    start();
   }
-
-  function ready() { mountControls(); trackPage(); }
+  window.portfolioClarity = Object.freeze({ projectId: PROJECT_ID });
   document.addEventListener('portfolio:page-ready', ready);
-  // bfcache restores are real revisits; hash-only and dot navigation are not.
-  window.addEventListener('pageshow', event => { if (event.persisted) { lastPage = ''; ready(); } });
-  document.addEventListener('click', event => {
-    if (!(event.target instanceof Element) || event.button !== 0 || !allowed()) return;
-    const link = event.target.closest('a[href]');
-    if (!link || link.closest('#portfolio-analytics-controls,.page-transition-snapshot')) return;
-    const url = new URL(link.href, location.href);
-    if (['mailto:', 'tel:'].includes(url.protocol)) {
-      track('contact_click', { contact_method: url.protocol === 'mailto:' ? 'email' : 'phone' });
-    } else if (link.matches('.project-card') && url.origin === location.origin) {
-      track('project_click', { project_path: url.pathname });
-    } else if (link.matches('.live-site-button') && /^https?:$/.test(url.protocol)) {
-      track('live_site_click', { project_path: location.pathname, destination_domain: url.hostname });
-    }
-    // Outbound click and file_download are owned by Enhanced Measurement only.
-  }, true);
-
-  window.portfolioAnalytics = Object.freeze({ measurementId: MEASUREMENT_ID });
+  window.addEventListener('pageshow', event => { if (event.persisted) ready(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, { once: true });
   else ready();
 })();

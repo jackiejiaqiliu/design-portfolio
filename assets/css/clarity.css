@@ -1,0 +1,36 @@
+/* Regional consent only; no floating settings button or site-wide overlay. */
+#clarity-consent {
+  position: fixed;
+  left: var(--site-header-side, 20px);
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 100;
+  box-sizing: border-box;
+  width: min(390px, calc(100vw - 2 * var(--site-header-side, 20px)));
+  padding: 18px;
+  border: 1px solid #70706e;
+  border-radius: 8px;
+  background: #000;
+  color: #dad5cb;
+  font-family: 'Optima-Regular', 'Optima-Medium', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+#clarity-consent[hidden] { display: none; }
+#clarity-consent p { font: inherit; margin: 0 0 12px; text-align: left; }
+#clarity-consent a { font: inherit; color: inherit; text-decoration: underline; }
+#clarity-consent > div { display: flex; gap: 10px; flex-wrap: wrap; }
+#clarity-consent button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #70706e;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+#clarity-consent :is(button,a):focus-visible { outline: 2px solid #dad5cb; outline-offset: 3px; }
+#clarity-consent button:disabled { opacity: .5; cursor: default; }
+#clarity-consent.clarity-consent-inline { position: static; width: 100%; margin: 24px 0; }
+@media (max-width: 767px) { #clarity-consent { font-size: 13px; } }
