@@ -1,3 +1,6 @@
 .DS_Store
 __pycache__/
 *.py[cod]
+
+# Local editable AUCTA brochure sources (including large PSDs)
+/aucta-graduate-admissions-service-brochure/sources/

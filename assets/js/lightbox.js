@@ -101,7 +101,10 @@
     setSource(display, source);
     await display.decode().catch(() => {});
     if (request !== revision || !dialog.open || closing) { outgoing?.remove(); outgoingFrames.delete(outgoing); return; }
-    caption.textContent = `${source.alt} - ${selected + 1}/${images.length}`;
+    const galleryTitle = source.closest('[data-lightbox-title]')?.dataset.lightboxTitle;
+    caption.textContent = galleryTitle
+      ? `${galleryTitle} - ${selected + 1}/${images.length}`
+      : `${source.alt} - ${selected + 1}/${images.length}`;
     figure.getAnimations({subtree:true}).forEach(animation => animation.cancel());
     figure.style.opacity = '';
     display.style.opacity = '';

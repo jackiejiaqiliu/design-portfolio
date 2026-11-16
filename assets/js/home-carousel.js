@@ -14,7 +14,7 @@
     ring: element.querySelector('.carousel-ring'),
     title: element.querySelector('.carousel-title'),
     cells: [...element.querySelectorAll('.carousel-cell')],
-    top: 0, height: 0, radius: 0, entry: 0,
+    top: 0, height: 0, radius: 0,
     spin: 0, targetSpin: 0, momentum: 0, spread: 0
   }));
   let disposed = false;
@@ -40,7 +40,6 @@
       state.element.style.setProperty('--carousel-cover-height', `${coverHeight}px`);
       state.ring.style.top = phone ? `calc(50% - ${clamp(coverHeight * .18,18,32)}px)` : '';
       state.height = state.element.offsetHeight;
-      state.entry = Math.max(0, state.top + state.height / 2 - innerHeight - coverHeight / 2);
       const step = 360 / state.cells.length;
       state.cells.forEach((cell, index) => {
         const angle = (index - .5) * step + 90;
@@ -78,8 +77,8 @@
       const offset = state.top - position;
       if (offset > innerHeight + 100 || offset + state.height < -100) continue;
       const progress = clamp((position - state.top + innerHeight) / (innerHeight + state.height), 0, 1);
-      // Start with covers 1 and 2 as the ring enters, then rotate on every scroll pixel.
-      const turn = reducedMotion ? -90 : -90 - (position - state.entry) / innerHeight * 90;
+      // Center covers 1 and 2 at each section's scroll-snap position.
+      const turn = reducedMotion ? -90 : -90 - (position - state.top) / innerHeight * 90;
       const tilt = reducedMotion ? 0 : (1 - progress * 2) * 4;
       if (drag?.state !== state) {
         if (!reducedMotion && Math.abs(state.momentum) > .002) {
