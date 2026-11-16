@@ -59,7 +59,7 @@
     const position = scrollY;
     if (sectionNav && homeFooter) {
       const footerBounds = homeFooter.getBoundingClientRect();
-      const footerVisible = footerBounds.top < innerHeight && footerBounds.bottom > 0;
+      const footerVisible = innerWidth < 768 && footerBounds.top < innerHeight && footerBounds.bottom > 0;
       sectionNav.classList.toggle('is-footer-visible', footerVisible);
       sectionNav.inert = footerVisible || document.body.classList.contains('carousel-menu-open');
     }
