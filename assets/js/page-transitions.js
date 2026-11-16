@@ -20,7 +20,7 @@
       const response = await fetch(url.href);
       if (!response.ok) throw new Error('Page unavailable');
       const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
-      if (!doc.querySelector('.category-page,.project-wrapper,.home-carousels')) throw new Error('Not a portfolio page');
+      if (!doc.querySelector('.category-page,.project-wrapper,.home-carousels,.privacy-content')) throw new Error('Not a portfolio page');
       const styles = [...doc.querySelectorAll('link[rel="stylesheet"]')].map(link => {
         const href = new URL(link.getAttribute('href'),url).href;
         if ([...document.querySelectorAll('link[rel="stylesheet"]')].some(existing => existing.href === href)) return Promise.resolve();
@@ -59,7 +59,7 @@
       snapshot.className = 'page-transition-snapshot';
       snapshot.setAttribute('aria-hidden','true');
       snapshot.inert = true;
-      const wrapper = document.querySelector('.home-wrapper,.project-wrapper,.home-carousels');
+      const wrapper = document.querySelector('.home-wrapper,.project-wrapper,.home-carousels,.privacy-content');
       if (wrapper) {
         const rect = wrapper.getBoundingClientRect();
         const copy = wrapper.cloneNode(true);
@@ -99,6 +99,7 @@
   }
 
   function enterPage(doc,url,{push = true,scroll = 0} = {}) {
+    document.dispatchEvent(new CustomEvent('portfolio:before-enter', {detail: {pathname: url.pathname}}));
     const snapshot = capturePage();
     document.dispatchEvent(new Event('portfolio:leave-page'));
     document.dispatchEvent(new Event('portfolio:leave-home'));
@@ -192,7 +193,7 @@
       event.preventDefault();
       if (leaving) return;
       const scene = link.closest('.carousel-scene');
-      if (document.body.classList.contains('carousel-home') && scene) navigateFromCarousel(url,scene);
+      if (document.body.classList.contains('carousel-home') && scene && link.closest('.carousel-title')) navigateFromCarousel(url,scene);
       else navigate(url);
     });
   });

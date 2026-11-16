@@ -19,6 +19,7 @@ body.privacy-page {
 }
 .privacy-content h2 { display: block; color: #dad5cb; opacity: 1; visibility: visible; margin: 0; font-size: 32px; font-weight: normal; line-height: 1.2; }
 .privacy-copy { max-width: 720px; }
+.privacy-copy { font-family: 'Optima-Regular', 'Optima-Medium', sans-serif; font-weight: 400; }
 .privacy-copy p { margin: 0 0 16px; font-size: 16px; line-height: 1.65; }
 .privacy-page > footer { margin-top: auto; flex-shrink: 0; }
 @media (max-width: 1199px) {
@@ -40,3 +41,12 @@ body.privacy-page {
 
 .privacy-menu-open { overflow: hidden; }
 .privacy-page .menu-icon, .privacy-page .close-button { cursor: pointer; }
+
+/* Notice controls use the same body-copy scale as the surrounding paragraphs. */
+.privacy-page #clarity-consent.clarity-consent-inline { font-size: 16px; }
+@media (min-width: 866px) and (max-width: 1199px) {
+  .privacy-page #clarity-consent.clarity-consent-inline { font-size: 15px; }
+}
+@media (max-width: 865px) {
+  .privacy-page #clarity-consent.clarity-consent-inline { font-size: 12.5px; }
+}

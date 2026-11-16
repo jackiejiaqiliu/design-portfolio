@@ -169,3 +169,23 @@ test('preference buttons reflect the saved choice and update after rejection', a
   const saved = await fixture({ url: '/privacy/', choice: 'denied' });
   assert.equal(saved.panel().buttons[0].getAttribute('aria-pressed'), 'true');
 });
+
+test('privacy transitions pause before route changes and resume only outside the notice', async () => {
+  const f = await fixture();
+  const enter = new Event('portfolio:before-enter'); enter.detail = { pathname: '/privacy/' };
+  f.document.dispatchEvent(enter);
+  assert.equal(f.calls().at(-1)[0], 'pause');
+  await f.ready('/privacy/'); assert.equal(f.calls().at(-1)[0], 'pause');
+  await f.ready('/ux/'); assert.equal(f.calls().at(-1)[0], 'resume');
+  assert.equal(f.tags().length, 1);
+  const direct = await fixture({ url: '/privacy/', choice: 'granted' });
+  assert.equal(direct.tags().length, 0);
+  await direct.ready('/ux/'); assert.equal(direct.tags().length, 1);
+});
+
+test('local privacy previews show working preferences without initializing tracking', async () => {
+  const f = await fixture({ host: '127.0.0.1', url: '/privacy/' });
+  assert.equal(f.panel().hidden, false);
+  await f.choose('granted'); assert.equal(f.tags().length, 0);
+  await f.ready('/ux/'); assert.equal(f.tags().length, 0); assert.equal(f.fetches.length, 0);
+});

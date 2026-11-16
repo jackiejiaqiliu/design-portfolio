@@ -1,7 +1,9 @@
 /* Microsoft Clarity only. One controller survives same-document page transitions. */
 (() => {
   'use strict';
-  if (window.portfolioClarity || !['jiaqiliu.design', 'www.jiaqiliu.design'].includes(location.hostname)) return;
+  const trackingHost = ['jiaqiliu.design', 'www.jiaqiliu.design'].includes(location.hostname);
+  const localNotice = ['localhost', '127.0.0.1'].includes(location.hostname) && /^\/privacy\/(?:index\.html)?$/.test(location.pathname);
+  if (window.portfolioClarity || (!trackingHost && !localNotice)) return;
   const PROJECT_ID = 'zef7rv22v0';
   const consentKey = 'portfolio-clarity-consent-v1';
   const countryKey = 'portfolio-clarity-country-v1';
@@ -13,7 +15,7 @@
   const privacySignal = navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1';
   let choice = read('localStorage', consentKey, lifetime)?.value;
   if (!['granted', 'denied'].includes(choice)) choice = null;
-  let started = false, panel, policy;
+  let started = false, paused = false, panel, policy;
   let requiresConsent = true;
 
   // This root survives body replacement and masks content before the remote tag runs.
@@ -30,7 +32,7 @@
   function isNotice() { return /^\/privacy\/(?:index\.html)?$/.test(location.pathname); }
 
   async function determinePolicy() {
-    if (privacySignal || isNotice()) return;
+    if (!trackingHost || privacySignal || isNotice()) return;
     const cached = read('sessionStorage', countryKey, 15 * 60 * 1000);
     let country = countryCodes.has(cached?.country) ? cached.country : null;
     if (!country) {
@@ -55,7 +57,7 @@
   }
 
   function start() {
-    if (started || privacySignal || choice === 'denied' || isNotice() || (requiresConsent && choice !== 'granted')) return;
+    if (!trackingHost || started || privacySignal || choice === 'denied' || isNotice() || (requiresConsent && choice !== 'granted')) return;
     started = true;
     // Official Clarity queue; no custom visitor IDs or duplicate manual page-view events.
     window.clarity = window.clarity || function () { (window.clarity.q = window.clarity.q || []).push(arguments); };
@@ -149,7 +151,18 @@
     // Keep a currently visible prompt attached when the page-transition system replaces body.
     else if (panel) { document.body.append(panel); panel.hidden = true; }
     start();
+    if (paused && started && !isNotice() && choice !== 'denied' && !privacySignal) {
+      window.clarity('resume');
+      paused = false;
+    }
   }
+  // Pause before the history/DOM change, so the privacy page is not captured.
+  document.addEventListener('portfolio:before-enter', event => {
+    if (started && !paused && /^\/privacy\/(?:index\.html)?$/.test(event.detail?.pathname)) {
+      window.clarity('pause');
+      paused = true;
+    }
+  });
   window.portfolioClarity = Object.freeze({ projectId: PROJECT_ID });
   document.addEventListener('portfolio:page-ready', ready);
   window.addEventListener('pageshow', event => { if (event.persisted) ready(); });

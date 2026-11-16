@@ -58,7 +58,9 @@ exists. `assets/css/clarity.css` styles that prompt without changing site layout
 A static Privacy notice link appears beside the copyright on every page,
 including the homepage footer. `/privacy/` contains the disclosure and
 inline controls for revisiting or withdrawing consent; that notice page is
-intentionally unrecorded. Withdrawal clears first-party `_clck` / `_clsk`
+intentionally unrecorded. It uses the shared crossfade navigation; an already
+active SDK is paused before entering its route/DOM and resumed only after
+leaving. A direct visit to the notice does not load the SDK. Withdrawal clears first-party `_clck` / `_clsk`
 cookies, passes denied consent to an active SDK and reloads to unload it,
 avoiding continued cookieless tracking after a decline.
 
