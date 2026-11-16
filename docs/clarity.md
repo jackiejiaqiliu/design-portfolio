@@ -19,7 +19,7 @@ swap; it does not create a second Clarity page view or restart the SDK.
 
 ## Regional consent
 
-For a visitor without a current Clarity choice:
+For visitors (including those with a saved choice):
 
 1. A country-only HTTPS request is made to
    `https://get.geojs.io/v1/ip/country` (plain text ISO code). It uses
@@ -32,7 +32,7 @@ For a visitor without a current Clarity choice:
 3. Elsewhere, Clarity initializes automatically, unless the visitor previously
    declined or sends Global Privacy Control / Do Not Track.
 4. Where required, no Clarity queue, remote tag, cookie or session recording is
-   started before Allow Clarity is clicked. Declining leaves Clarity unloaded.
+   started before Accept is clicked. Declining leaves Clarity unloaded.
 
 The rule follows Microsoft's documented consent regions. It is a configurable
 technical policy, not a legal determination for every country or US state.
@@ -55,8 +55,8 @@ window.clarity('consentv2', {
 No permanent floating Privacy button, global popup or old consent interface
 remains. A small new prompt appears only when required and no saved choice
 exists. `assets/css/clarity.css` styles that prompt without changing site layout.
-A static Privacy notice link is added beside the footer copyright, or at the
-bottom of the last homepage section. `/privacy/` contains the disclosure and
+A static Privacy notice link appears beside the copyright on every page,
+including the homepage footer. `/privacy/` contains the disclosure and
 inline controls for revisiting or withdrawing consent; that notice page is
 intentionally unrecorded. Withdrawal clears first-party `_clck` / `_clsk`
 cookies, passes denied consent to an active SDK and reloads to unload it,

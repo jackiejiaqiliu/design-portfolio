@@ -30,7 +30,7 @@
   function isNotice() { return /^\/privacy\/(?:index\.html)?$/.test(location.pathname); }
 
   async function determinePolicy() {
-    if (privacySignal || choice || isNotice()) return;
+    if (privacySignal || isNotice()) return;
     const cached = read('sessionStorage', countryKey, 15 * 60 * 1000);
     let country = countryCodes.has(cached?.country) ? cached.country : null;
     if (!country) {
@@ -82,6 +82,7 @@
     choice = value;
     try { localStorage.setItem(consentKey, JSON.stringify({ value, time: Date.now() })); } catch { /* In-memory decision still works. */ }
     panel.hidden = !isNotice();
+    updateSelection();
     if (value === 'denied') {
       if (started) window.clarity('consentv2', { analytics_Storage: 'denied', ad_Storage: 'denied' });
       clearCookies();
@@ -89,8 +90,14 @@
       if (started) location.reload();
     } else start();
     const status = panel.querySelector('.clarity-consent-status');
-    status.textContent = privacySignal ? 'Your browser privacy signal keeps recording off.'
-      : choice === 'granted' ? 'Clarity is allowed. You can change this choice here.' : 'Clarity is off.';
+    status.textContent = privacySignal ? 'Recording is off in your browser.'
+      : choice === 'granted' ? 'Allowed.' : 'Clarity is off.';
+  }
+
+  function updateSelection() {
+    panel.querySelectorAll('[data-clarity-choice]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.clarityChoice === choice));
+    });
   }
 
   function mountPanel() {
@@ -99,9 +106,9 @@
       stylesheet.href = new URL('css/clarity.css', assetRoot).href; document.head.append(stylesheet);
       panel = document.createElement('section'); panel.id = 'clarity-consent';
       panel.setAttribute('aria-label', 'Microsoft Clarity consent');
-      panel.innerHTML = `<p>Allow Microsoft Clarity to record masked page interactions for analytics?</p>
-        <p class="clarity-consent-status" aria-live="polite">No recording starts here until you accept. Manage your choice later in the <a href="${new URL('privacy/', location.origin).href}">Privacy notice</a>.</p>
-        <div><button type="button" data-clarity-choice="denied">Decline</button><button type="button" data-clarity-choice="granted">Allow Clarity</button></div>`;
+      panel.innerHTML = `<p>Help improve this portfolio?</p>
+        <p class="clarity-consent-status" aria-live="polite">Microsoft Clarity uses analytics and session replay to help me understand how visitors use this site. <a href="${new URL('privacy/', location.origin).href}">Privacy notice</a>.</p>
+        <div><button type="button" data-clarity-choice="denied">Reject</button><button type="button" data-clarity-choice="granted">Accept</button></div>`;
       panel.querySelectorAll('[data-clarity-choice]').forEach(button => {
         button.addEventListener('click', () => choose(button.dataset.clarityChoice));
         if (privacySignal && button.dataset.clarityChoice === 'granted') button.disabled = true;
@@ -110,9 +117,12 @@
     const target = isNotice() ? document.querySelector('#clarity-preferences') : document.body;
     if (target) target.append(panel);
     panel.className = isNotice() ? 'clarity-consent-inline' : '';
+    panel.querySelector('p').textContent = isNotice()
+      ? 'Do you consent to analytics and session replay?' : 'Help improve this portfolio?';
+    updateSelection();
     panel.hidden = !isNotice() && (!requiresConsent || !!choice || privacySignal);
     if (isNotice()) panel.querySelector('.clarity-consent-status').textContent = privacySignal
-      ? 'Your browser privacy signal keeps recording off.' : 'Allow or decline Clarity below. This notice page is not recorded.';
+      ? 'Recording is off in your browser.' : 'Update your choice.';
   }
 
   function disclosureLink() {
@@ -132,9 +142,9 @@
   }
 
   async function ready() {
-    disclosureLink();
     if (!policy) policy = determinePolicy();
     await policy;
+    disclosureLink();
     if (isNotice() || (requiresConsent && !choice && !privacySignal)) mountPanel();
     // Keep a currently visible prompt attached when the page-transition system replaces body.
     else if (panel) { document.body.append(panel); panel.hidden = true; }

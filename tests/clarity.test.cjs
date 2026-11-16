@@ -17,10 +17,11 @@ class Element extends EventTarget {
   insertBefore(node) { this.append(node); }
   set innerHTML(value) {
     this.html = value;
+    this.heading = new Element('p');
     this.status = new Element('p');
     this.buttons = ['denied', 'granted'].map(value => { const b = new Element('button'); b.dataset.clarityChoice = value; return b; });
   }
-  querySelector(s) { return s === '.clarity-consent-status' ? this.status : null; }
+  querySelector(s) { return s === '.clarity-consent-status' ? this.status : s === 'p' ? this.heading : null; }
   querySelectorAll(s) { return s === '[data-clarity-choice]' ? this.buttons : []; }
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -62,7 +63,7 @@ async function fixture({ host = 'jiaqiliu.design', country = 'US', choice, oldCh
   const ready = async pathname => { if (pathname) location.pathname = pathname; document.dispatchEvent(new Event('portfolio:page-ready')); await flush(); };
   const tags = () => document.head.children.filter(n => n.src?.startsWith('https://www.clarity.ms/tag/'));
   const calls = () => Array.from(window.clarity?.q || [], a => Array.from(a));
-  return { window, document, context, location, local, session, fetches, cookieWrites, order, panel, choose, ready, tags, calls, reloaded: () => reloaded };
+  return { window, document, context, location, local, session, fetches, cookieWrites, order, copyright, panel, choose, ready, tags, calls, reloaded: () => reloaded };
 }
 
 test('all portfolio entry points share one controller; obsolete trackers/UI are removed', () => {
@@ -96,11 +97,11 @@ test('EEA, UK, Swiss and unknown countries never load Clarity before acceptance'
 test('decline persists, hides the prompt, and keeps tracking off on later routes', async () => {
   const f = await fixture({ country: 'FR' }); await f.choose('denied'); await f.ready('/aucta/');
   assert.equal(f.tags().length, 0); assert.equal(f.panel().hidden, true);
-  const saved = await fixture({ choice: 'denied' }); assert.equal(saved.fetches.length, 0); assert.equal(saved.tags().length, 0); assert.equal(saved.panel(), undefined);
+  const saved = await fixture({ choice: 'denied' }); assert.equal(saved.fetches.length, 1); assert.equal(saved.tags().length, 0); assert.equal(saved.panel(), undefined);
 });
 
 test('only Clarity-specific, unexpired choices authorize recording', async () => {
-  const saved = await fixture({ choice: 'granted' }); assert.equal(saved.tags().length, 1); assert.equal(saved.fetches.length, 0);
+  const saved = await fixture({ choice: 'granted' }); assert.equal(saved.tags().length, 1); assert.equal(saved.fetches.length, 1);
   for (const options of [{ oldChoice: 'granted' }, { choice: 'granted', expired: true }]) {
     const f = await fixture({ ...options, country: 'DE' }); assert.equal(f.tags().length, 0); assert.equal(f.panel().hidden, false);
   }
@@ -137,4 +138,34 @@ test('country cache stores only the code; blocked storage still requires/accepts
   const fresh = await fixture(); assert.deepEqual(Object.keys(JSON.parse(fresh.session.get('portfolio-clarity-country-v1'))).sort(), ['country', 'time']);
   const blocked = await fixture({ country: 'GB', storageBlocked: true }); assert.equal(blocked.tags().length, 0);
   await blocked.choose('granted'); assert.equal(blocked.tags().length, 1);
+});
+
+ test('notice links appear in every region, including saved choices and transitions', async () => {
+  const us = await fixture(); assert.equal(us.copyright.children.length, 1);
+  await us.ready('/aucta/'); assert.equal(us.copyright.children.length, 1);
+  for (const choice of [undefined, 'granted', 'denied']) {
+    const eu = await fixture({ country: 'DE', choice });
+    assert.equal(eu.copyright.children.length, 1);
+    await eu.ready('/aucta/'); assert.equal(eu.copyright.children.length, 1);
+  }
+  const unknown = await fixture({ fail: true }); assert.equal(unknown.copyright.children.length, 1);
+});
+
+test('every page has a static copyright and privacy link, including the homepage', () => {
+  const pages = [path.join(root, 'index.html'), ...fs.readdirSync(root, {withFileTypes:true}).filter(e=>e.isDirectory()).map(e=>path.join(root,e.name,'index.html')).filter(p=>fs.existsSync(p))];
+  for (const p of pages) {
+    const html=fs.readFileSync(p,'utf8');
+    assert.equal((html.match(/data-clarity-notice/g)||[]).length,1,p);
+    assert(html.includes('© 2026 Jiaqi Liu. All rights reserved.'),p);
+  }
+});
+
+test('preference buttons reflect the saved choice and update after rejection', async () => {
+  const f = await fixture({ url: '/privacy/', choice: 'granted' });
+  const selected = value => f.panel().buttons.find(b => b.dataset.clarityChoice === value).getAttribute('aria-pressed');
+  assert.equal(selected('granted'), 'true'); assert.equal(selected('denied'), 'false');
+  await f.choose('denied');
+  assert.equal(selected('denied'), 'true'); assert.equal(selected('granted'), 'false');
+  const saved = await fixture({ url: '/privacy/', choice: 'denied' });
+  assert.equal(saved.panel().buttons[0].getAttribute('aria-pressed'), 'true');
 });

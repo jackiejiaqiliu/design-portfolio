@@ -182,3 +182,12 @@
   body .overlay-menu a { font-size: 18px; }
   body footer a { font-size: 13px; }
 }
+
+/* Privacy stays beside the copyright on every page. */
+.footer-copyright a[data-clarity-notice] {
+  display: inline-block;
+  margin-left: 12px;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+}

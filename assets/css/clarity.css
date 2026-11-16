@@ -34,3 +34,52 @@
 #clarity-consent button:disabled { opacity: .5; cursor: default; }
 #clarity-consent.clarity-consent-inline { position: static; width: 100%; margin: 24px 0; }
 @media (max-width: 767px) { #clarity-consent { font-size: 13px; } }
+
+
+#clarity-consent button {
+  flex: 1;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+#clarity-consent button[data-clarity-choice="granted"] {
+  flex: 1.8;
+  background: #dad5cb;
+  border-color: #dad5cb;
+  color: #000;
+}
+@media (hover: hover) {
+  #clarity-consent button[data-clarity-choice="granted"]:not(:disabled):hover {
+    background: #eeeae2;
+    border-color: #eeeae2;
+  }
+  #clarity-consent button[data-clarity-choice="denied"]:hover {
+    border-color: #dad5cb;
+    background: rgba(218, 213, 203, .08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #clarity-consent button { transition: none; }
+}
+
+/* Saved preferences visibly select either choice, including Reject. */
+#clarity-consent button[aria-pressed="true"] {
+  background: #dad5cb;
+  border-color: #dad5cb;
+  color: #000;
+}
+#clarity-consent:has(button[data-clarity-choice="denied"][aria-pressed="true"]) button[data-clarity-choice="granted"] {
+  background: transparent;
+  border-color: #70706e;
+  color: inherit;
+}
+
+@media (hover: hover) {
+  #clarity-consent button[aria-pressed="true"]:not(:disabled):hover {
+    background: #eeeae2;
+    border-color: #eeeae2;
+    color: #000;
+  }
+}
+
+#clarity-consent.clarity-consent-inline button {
+  flex: 1 1 0;
+}

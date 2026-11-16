@@ -5,6 +5,7 @@
   const scenes = [...document.querySelectorAll('.carousel-scene')];
   if (!scenes.length) return;
   const sectionNav = document.querySelector('.home-section-nav');
+  const homeFooter = document.querySelector('.home-footer');
   const sectionDots = [...document.querySelectorAll('.section-dot')];
   let activeSection = -1;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -56,6 +57,12 @@
     const dt = clamp((time - lastTime) / 16.667 || 1, .2, 2);
     lastTime = time;
     const position = scrollY;
+    if (sectionNav && homeFooter) {
+      const footerBounds = homeFooter.getBoundingClientRect();
+      const footerVisible = footerBounds.top < innerHeight && footerBounds.bottom > 0;
+      sectionNav.classList.toggle('is-footer-visible', footerVisible);
+      sectionNav.inert = footerVisible || document.body.classList.contains('carousel-menu-open');
+    }
     const active = nearestScene(position);
     if (active !== activeSection) {
       activeSection = active;
@@ -204,7 +211,7 @@
   const toggleMenu = open => {
     if (open) menuScroll = scrollY;
     menu.inert = !open;
-    if (sectionNav) sectionNav.inert = open;
+    if (sectionNav) sectionNav.inert = open || sectionNav.classList.contains('is-footer-visible');
     menu.classList.toggle('open', open);
     openButton.setAttribute('aria-expanded', String(open));
     document.body.classList.toggle('carousel-menu-open', open);

@@ -1,0 +1,42 @@
+/* Standalone, unrecorded notice using the portfolio's shared type and gutters. */
+body.privacy-page {
+  margin: 0;
+  box-sizing: border-box;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  cursor: auto;
+}
+.privacy-page a, .privacy-page button { cursor: pointer; }
+.privacy-heading { position: relative; }
+.privacy-content {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  padding-top: calc(var(--site-header-reserve) + 56px);
+  padding-bottom: 40px;
+}
+.privacy-content h2 { display: block; color: #dad5cb; opacity: 1; visibility: visible; margin: 0; font-size: 32px; font-weight: normal; line-height: 1.2; }
+.privacy-copy { max-width: 720px; }
+.privacy-copy p { margin: 0 0 16px; font-size: 16px; line-height: 1.65; }
+.privacy-page > footer { margin-top: auto; flex-shrink: 0; }
+@media (max-width: 1199px) {
+  .privacy-content { grid-template-columns: 1fr; gap: 24px; }
+  .privacy-content h2 { font-size: 28px; }
+  .privacy-copy p { font-size: 15px; }
+}
+@media (max-width: 865px) {
+  .privacy-content { padding-top: calc(var(--site-header-reserve) + 64px); gap: 24px; }
+  .privacy-content h2 { font-size: 24px; }
+  .privacy-copy p { font-size: 12.5px; }
+  .privacy-page .site-header { gap: 12px; }
+}
+
+@media (max-width: 767px) {
+  /* Match category heading: header reserve + 4px grid gap + 20px intro padding. */
+  .privacy-content { padding-top: calc(var(--site-header-reserve) + 24px); }
+}
+
+.privacy-menu-open { overflow: hidden; }
+.privacy-page .menu-icon, .privacy-page .close-button { cursor: pointer; }
