@@ -1,5 +1,19 @@
 [
   {
+    "id": "liv-hughes",
+    "title": "Miss Diagnosis",
+    "student": "Liv Hughes",
+    "url": "https://jiaqi-liu-teaching.github.io/web1-student-work-liv-hughes-miss-diagnosis/",
+    "preview_type": "image"
+  },
+  {
+    "id": "anna-raue-lease",
+    "title": "Noir",
+    "student": "Anna Raue-Lease",
+    "url": "https://jiaqi-liu-teaching.github.io/web1-student-work-anna-raue-lease-noir/",
+    "preview_type": "image"
+  },
+  {
     "id": "andy-nguyen",
     "title": "pH - 1",
     "student": "Andy Nguyen",
@@ -10,6 +24,13 @@
     "title": "PetGuard",
     "student": "Maritza Loezza",
     "url": "https://jiaqi-liu-teaching.github.io/web1-student-work-maritza-loezza-petguard/",
+    "preview_type": "image"
+  },
+  {
+    "id": "nayeli-ponce",
+    "title": "Trinket Fest",
+    "student": "Nayeli Ponce",
+    "url": "https://jiaqi-liu-teaching.github.io/web1-student-work-nayeli-ponce-trinket-fest/",
     "preview_type": "image"
   },
   {
